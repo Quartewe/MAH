@@ -12,9 +12,11 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
+from maa.context import Context
 from maa.controller import CustomController
 from maa.custom_action import CustomAction
 from maa.custom_recognition import CustomRecognition
+from maa.define import OCRResult
 from maa.resource import Resource
 from maa.tasker import Tasker
 
@@ -112,10 +114,17 @@ class Act(CustomAction):
                 context.tasker.post_stop()
         elif name == PREFIX + ".SupportSelect":
             state["screen"] = "team"
+        elif name == "Global.AutoCombat.TeamSelect":
+            team = json.loads(argv.custom_action_param)
+            state["team_attempts"].append(team)
+            if state["screen"] != "team" or state["team_fails"]:
+                return False
+            state["selected_team"] = team
         elif name == "Global.AutoCombat.Start":
             state["screen"] = "battle"
         elif name == "Global.AutoCombat":
             state["battles"] += 1
+            state["combat_scripts"].append(json.loads(argv.custom_action_param))
             if state["battle_fails"]:
                 return False
             state["screen"] = "first_clear" if state["first_clear"] else "results"
@@ -128,6 +137,7 @@ class Act(CustomAction):
             # the special battle. Its farming routes must still be intact.
             state["parent_combat"] = context.get_node_data("Global.AutoCombat")
             state["parent_return"] = context.get_node_data("Global.AutoCombat.BacktoEntry")
+            state["parent_team"] = context.get_node_data("Global.AutoCombat.TeamSelect")
             state["screen"] = "missions"
         elif name == "Reward.Get":
             state["screen"] = "reward_dialog"
@@ -141,13 +151,39 @@ class Act(CustomAction):
 
 
 class SpecialDailyRewardTests(unittest.TestCase):
+    def profile_overrides(self, interface, profiles):
+        children = next(c for c in interface["option"]["check_special_daily"]["cases"]
+                        if c["name"] == "Yes")["option"]
+        overrides = []
+        for kind in ("experience", "coin"):
+            name = f"special_daily_{kind}_config"
+            self.assertIn(name, children)
+            option = interface["option"][name]
+            values = {field["name"]: field["default"] for field in option["inputs"]}
+            values.update(profiles.get(kind, {}))
+            for field in option["inputs"]:
+                self.assertIsNotNone(re.fullmatch(field["verify"], values[field["name"]]))
+            replacements = {"{" + name + "}": value for name, value in values.items()}
+
+            def resolve(value):
+                if isinstance(value, dict):
+                    return {key: resolve(item) for key, item in value.items()}
+                if isinstance(value, list):
+                    return [resolve(item) for item in value]
+                return replacements.get(value, value) if isinstance(value, str) else value
+
+            overrides.append(resolve(option["pipeline_override"]))
+        return overrides
+
     def replay(self, title="10周年記念黄金洞窟", now=ACTIVE_DAY,
-               quest_page=0, initial_page=0, enabled=True, use_potion=False, **options):
+               quest_page=0, initial_page=0, enabled=True, use_potion=False,
+               profiles=None, **options):
         state = dict(screen="home", page=initial_page, quest_page=quest_page,
                      title=title, actions=[], battles=0, gift=False, first_clear=False,
                      no_stamina=False, entry_missing=False, battle_fails=False,
                      cancel_scan=False, return_fails=False, available_potions=(),
                      potion_attempts=[], used_potions=[], potion_ack_fails=False,
+                     team_attempts=[], selected_team=None, combat_scripts=[], team_fails=False,
                      prior_potions=dict(All=0, Half=0, Mini=0, Ranpoil=0))
         state.update(options)
         pipeline = {}
@@ -169,14 +205,16 @@ class SpecialDailyRewardTests(unittest.TestCase):
         pipeline["Reward.Gift"]["next"] = []
         pipeline["Global.AutoCombat"]["action"]["param"]["custom_action_param"] = "existing-farming-script"
         pipeline["Global.AutoCombat.BacktoEntry"]["next"] = ["Activity.Select"]
+        pipeline["Global.AutoCombat.TeamSelect"]["action"]["param"]["custom_action_param"] = 12
         interface = json.loads((ROOT / "assets/interface.json").read_text(encoding="utf-8"))
         if not enabled:
             choice = next(c for c in interface["option"]["check_special_daily"]["cases"] if c["name"] == "No")
             pipeline["Reward.Entry"].update(choice["pipeline_override"]["Reward.Entry"])
         if use_potion:
             children = next(c for c in interface["option"]["check_special_daily"]["cases"] if c["name"] == "Yes")["option"]
-            self.assertEqual(children, ["special_daily_use_AP_potion"])
-            choice = next(c for c in interface["option"][children[0]]["cases"] if c["name"] == "Yes")
+            self.assertIn("special_daily_use_AP_potion", children)
+            choice = next(c for c in interface["option"]["special_daily_use_AP_potion"]["cases"]
+                          if c["name"] == "Yes")
             for node, override in choice["pipeline_override"].items():
                 pipeline[node].update(override)
         shared = NS(combat_set=True, auto_combat_mode=True, leader_pos=[10, 20],
@@ -203,6 +241,16 @@ class SpecialDailyRewardTests(unittest.TestCase):
         # Only the item-confirmation boundary is simulated. The real drink
         # action chooses the priority, allowance and single-consumption stop.
         drink_action.drink = Mock(side_effect=use_item)
+        run_recognition = Context.run_recognition
+
+        def recognize_text(context, entry, *args, **kwargs):
+            result = run_recognition(context, entry, *args, **kwargs)
+            if entry == PREFIX + ".Search" and result is not None and result.hit:
+                # Match the production OCR payload while keeping CI independent
+                # of OCR models. Discovery and title selection run unchanged.
+                result.best_result = OCRResult(box=result.box, score=1.0, text=state["title"])
+            return result
+
         with tempfile.TemporaryDirectory() as directory:
             bundle = Path(directory)
             (bundle / "pipeline").mkdir()
@@ -213,6 +261,9 @@ class SpecialDailyRewardTests(unittest.TestCase):
             resource.register_custom_action("SpecialDailyReward", module.SpecialDailyReward())
             resource.register_custom_action("CombatDrink", drink_action)
             self.assertTrue(resource.post_bundle(bundle).wait().status.succeeded)
+            if profiles is not None:
+                for override in self.profile_overrides(interface, profiles):
+                    self.assertTrue(resource.override_pipeline(override))
             controller = Screen(state)
             self.assertTrue(controller.post_connection().wait().status.succeeded)
             tasker = Tasker()
@@ -226,7 +277,8 @@ class SpecialDailyRewardTests(unittest.TestCase):
             timer = threading.Timer(10, stop)
             timer.start()
             try:
-                with patch.object(module, "datetime") as clock:
+                with patch.object(module, "datetime") as clock, \
+                     patch.object(Context, "run_recognition", recognize_text):
                     clock.now.return_value = now
                     clock.fromisoformat.side_effect = datetime.fromisoformat
                     success = tasker.post_task("Reward.Entry").wait().status.succeeded
@@ -362,12 +414,83 @@ class SpecialDailyRewardTests(unittest.TestCase):
         self.assertTrue(state["gift"])
 
     def test_farming_script_and_return_route_survive_scoped_battle(self):
-        state, success = self.replay()
+        state, success = self.replay(profiles={"coin": {"team": "2", "combat": "coin.json"}})
         self.assertTrue(success, state)
         combat = state["parent_combat"]
         self.assertEqual(combat["action"]["param"]["custom_action_param"], "existing-farming-script")
         self.assertEqual([node["name"] for node in combat["next"]], ["Global.AutoCombat.Count"])
         self.assertEqual([node["name"] for node in state["parent_return"]["next"]], ["Activity.Select"])
+        self.assertEqual(state["parent_team"]["action"]["param"]["custom_action_param"], 12)
+        self.assertEqual([node["name"] for node in state["parent_team"]["next"]],
+                         ["Global.AutoCombat.Formation"])
+
+    def test_each_title_uses_its_own_team_and_combat_json(self):
+        profiles = {"experience": {"team": "7", "combat": "exp.json"},
+                    "coin": {"team": "2", "combat": "coin.json"}}
+        for title, team, combat in (("10周年記念黄金洞窟", 2, "coin.json"),
+                                    ("10周年記念特別授業", 7, "exp.json")):
+            with self.subTest(title=title):
+                state, success = self.replay(title, profiles=profiles)
+                self.assertTrue(success, state)
+                self.assertEqual(state["team_attempts"], [team])
+                self.assertEqual(state["selected_team"], team)
+                self.assertEqual(state["combat_scripts"], [combat])
+                self.assertTrue(state["gift"])
+                self.assertLess(state["actions"].index(PREFIX + ".SupportSelect"),
+                                state["actions"].index("Global.AutoCombat.TeamSelect"))
+                self.assertLess(state["actions"].index("Global.AutoCombat.TeamSelect"),
+                                state["actions"].index("Global.AutoCombat.Start"))
+                self.assertNotIn("Global.AutoCombat.Formation", state["actions"])
+                self.assertIn(combat, state["logs"])
+
+    def test_translated_titles_and_ocr_spaces_select_the_matching_profile(self):
+        profiles = {"experience": {"combat": "exp.json"}, "coin": {"combat": "coin.json"}}
+        for title, combat in (("10 周年 纪念 黄金 洞窟", "coin.json"),
+                              ("10週年紀念黃金洞窟", "coin.json"),
+                              ("10th Anniversary Golden Cavern", "coin.json"),
+                              ("10周年纪念特别授业", "exp.json"),
+                              ("10週年紀念特別課程", "exp.json"),
+                              ("10th Anniversary Special Lesson", "exp.json")):
+            with self.subTest(title=title):
+                state, success = self.replay(title, profiles=profiles)
+                self.assertTrue(success, state)
+                self.assertEqual(state["combat_scripts"], [combat])
+                self.assertEqual(state["team_attempts"], [])
+
+    def test_blank_fields_keep_current_team_and_native_auto(self):
+        for profiles in (None, {}, {"experience": {"team": "7", "combat": "exp.json"}}):
+            with self.subTest(profiles=profiles):
+                state, success = self.replay(profiles=profiles)
+                self.assertTrue(success, state)
+                self.assertEqual(state["team_attempts"], [])
+                self.assertEqual(state["combat_scripts"], [""])
+                self.assertTrue(state["gift"])
+
+    def test_team_can_be_selected_without_a_combat_json(self):
+        state, success = self.replay(profiles={"coin": {"team": "15"}})
+        self.assertTrue(success, state)
+        self.assertEqual(state["selected_team"], 15)
+        self.assertEqual(state["combat_scripts"], [""])
+        self.assertTrue(state["gift"])
+
+    def test_profile_is_applied_after_stamina_recovery(self):
+        state, success = self.replay("10周年記念特別授業", no_stamina=True, use_potion=True,
+                                     available_potions=("Mini",),
+                                     profiles={"experience": {"team": "7", "combat": "exp.json"}})
+        self.assertTrue(success, state)
+        self.assertEqual(state["used_potions"], ["Mini"])
+        self.assertEqual(state["selected_team"], 7)
+        self.assertEqual(state["combat_scripts"], ["exp.json"])
+        self.assertTrue(state["gift"])
+
+    def test_failed_team_selection_does_not_start_with_another_team(self):
+        state, success = self.replay(team_fails=True,
+                                     profiles={"coin": {"team": "2", "combat": "coin.json"}})
+        self.assertTrue(success, state)
+        self.assertEqual(state["team_attempts"], [2])
+        self.assertEqual(state["battles"], 0)
+        self.assertNotIn("Global.AutoCombat.Start", state["actions"])
+        self.assertTrue(state["gift"])
 
     def test_failed_battle_is_not_reported_as_completed(self):
         state, success = self.replay(battle_fails=True)

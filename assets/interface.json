@@ -174,7 +174,9 @@
                 {
                     "name": "Yes",
                     "option": [
-                        "special_daily_use_AP_potion"
+                        "special_daily_use_AP_potion",
+                        "special_daily_experience_config",
+                        "special_daily_coin_config"
                     ]
                 },
                 {
@@ -209,6 +211,72 @@
                     "name": "No"
                 }
             ]
+        },
+        "special_daily_experience_config": {
+            "type": "input",
+            "label": "$special_daily_experience_config",
+            "description": "$special_daily_experience_config_description",
+            "inputs": [
+                {
+                    "name": "team",
+                    "label": "$select_team",
+                    "description": "$special_daily_team_description",
+                    "default": "",
+                    "pipeline_type": "string",
+                    "verify": "^([1-9]|1[0-5])?$"
+                },
+                {
+                    "name": "combat",
+                    "label": "$special_daily_combat",
+                    "description": "$special_daily_combat_description",
+                    "default": "",
+                    "pipeline_type": "string",
+                    "verify": "^$|.+\\.json$"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "experience": {
+                            "team": "{team}",
+                            "combat": "{combat}"
+                        }
+                    }
+                }
+            }
+        },
+        "special_daily_coin_config": {
+            "type": "input",
+            "label": "$special_daily_coin_config",
+            "description": "$special_daily_coin_config_description",
+            "inputs": [
+                {
+                    "name": "team",
+                    "label": "$select_team",
+                    "description": "$special_daily_team_description",
+                    "default": "",
+                    "pipeline_type": "string",
+                    "verify": "^([1-9]|1[0-5])?$"
+                },
+                {
+                    "name": "combat",
+                    "label": "$special_daily_combat",
+                    "description": "$special_daily_combat_description",
+                    "default": "",
+                    "pipeline_type": "string",
+                    "verify": "^$|.+\\.json$"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "coin": {
+                            "team": "{team}",
+                            "combat": "{combat}"
+                        }
+                    }
+                }
+            }
         },
         "show_progress": {
             "type": "show",

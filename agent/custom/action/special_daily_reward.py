@@ -58,7 +58,7 @@ class SpecialDailyReward(CustomAction):
                 if result is None:
                     raise RuntimeError("活动列表识别失败")
                 if result.hit:
-                    return [result.box[i] for i in range(4)]
+                    return [result.box[i] for i in range(4)], result.best_result.text
                 current = self._list_image(image)
                 stationary = stationary + 1 if self._unchanged(previous, current) else 0
                 if stationary >= 2:
@@ -69,14 +69,21 @@ class SpecialDailyReward(CustomAction):
         return None
 
     @staticmethod
-    def _combat_overrides():
+    def _combat_overrides(team=0, combat=""):
         # These changes live only in a cloned context. Bypass the farming
         # counter, formation scripts and re-entry routes for this one battle.
         return {
-            "Activity.Go": {"next": [], "on_error": []},
+            PREFIX + ".SupportSelect": {
+                "next": ["Global.AutoCombat.TeamSelect" if team else "Global.AutoCombat.Start"],
+            },
+            "Global.AutoCombat.TeamSelect": {
+                "action": {"param": {"custom_action_param": team}},
+                "next": ["Global.AutoCombat.Start"],
+                "on_error": [],
+            },
             "Global.AutoCombat.Start": {"next": ["Global.AutoCombat"]},
             "Global.AutoCombat": {
-                "action": {"param": {"custom_action_param": ""}},
+                "action": {"param": {"custom_action_param": combat}},
                 "next": [PREFIX + ".Settle"],
                 "on_error": [],
             },
@@ -97,7 +104,7 @@ class SpecialDailyReward(CustomAction):
                 return True
 
             scoped = context.clone()
-            if not scoped.override_pipeline(self._combat_overrides()):
+            if not scoped.override_pipeline({"Activity.Go": {"next": [], "on_error": []}}):
                 return False
             if not self._task(scoped, "Global.Entry"):
                 return False
@@ -105,13 +112,25 @@ class SpecialDailyReward(CustomAction):
                 logger.warning("未进入活动地域，继续领取奖励")
                 return self._task(scoped, "Global.Entry")
             try:
-                box = self._find_quest(scoped)
+                quest = self._find_quest(scoped)
             except RuntimeError as error:
                 logger.warning(str(error))
                 return self._task(scoped, "Global.Entry")
-            if box is None:
+            if quest is None:
                 logger.info("活动列表未发现可挑战的周年每日关卡，继续领取奖励")
                 return self._task(scoped, "Global.Entry")
+
+            box, title = quest
+            # Search only matches the two anniversary titles. Ignore OCR spaces
+            # when distinguishing Golden Cavern from Special Lesson.
+            normalized = "".join(title.split()).lower()
+            kind = "coin" if "洞窟" in normalized or "goldencavern" in normalized else "experience"
+            profiles = context.get_node_data(argv.node_name).get("attach", {})
+            profile = profiles.get(kind, {})
+            team = int(profile.get("team") or 0)
+            combat = profile.get("combat", "").strip()
+            if not scoped.override_pipeline(self._combat_overrides(team, combat)):
+                return False
 
             clicked = scoped.run_action(
                 "UtilsClick", box=box,
@@ -119,7 +138,9 @@ class SpecialDailyReward(CustomAction):
             )
             if clicked is None or not clicked.success or scoped.tasker.stopping:
                 return False
-            logger.info("发现周年每日关卡，使用当前队伍和游戏 AUTO 挑战一次")
+            logger.info(f"发现周年每日关卡 {title}，使用"
+                        f"{'队伍 ' + str(team) if team else '当前队伍'}、"
+                        f"{combat or '游戏 AUTO'} 挑战一次")
             # Recheck the game's actual AUTO setting, including when a previous
             # task used a different combat script.
             info_share.combat_set = False
