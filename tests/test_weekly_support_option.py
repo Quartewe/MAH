@@ -1,4 +1,4 @@
-"""Replay the force-support option from the weekly task entry."""
+"""Replay weekly tab selection, progress filtering and the force-support option."""
 
 import json
 from pathlib import Path
@@ -32,12 +32,22 @@ class Controller(CustomController):
 
 
 class Screen(CustomRecognition):
-    def __init__(self, completed):
+    def __init__(self, completed, state):
         super().__init__()
         self.completed = completed
+        self.state = state
 
     def analyze(self, context, argv):
-        if argv.node_name == "CheckWeeklyMissions.Search" and not self.completed:
+        name = argv.node_name
+        screens = {
+            "CheckWeeklyMissions.OpenMissionInterface": ("home",),
+            "CheckWeeklyMissions.SelectWeekly": ("event",),
+            "CheckWeeklyMissions.WeeklySelected": ("weekly",),
+            "CheckWeeklyMissions.Select": ("event", "weekly"),
+        }
+        if name in screens and self.state["screen"] not in screens[name]:
+            return None
+        if name == "CheckWeeklyMissions.Search" and not self.completed:
             return None
         return [40, 540, 60, 30]
 
@@ -49,6 +59,13 @@ class Action(CustomAction):
 
     def run(self, context, argv):
         self.state["actions"].append(argv.node_name)
+        if argv.node_name == "CheckWeeklyMissions.OpenMissionInterface":
+            self.state["screen"] = "event"
+        elif argv.node_name == "CheckWeeklyMissions.SelectWeekly":
+            if self.state["ignored_taps"]:
+                self.state["ignored_taps"] -= 1
+            else:
+                self.state["screen"] = "weekly"
         return True
 
 
@@ -63,8 +80,8 @@ class Logic(CustomAction):
 
 
 class WeeklySupportOptionTests(unittest.TestCase):
-    def replay(self, force, completed):
-        state = {"actions": [], "decisions": []}
+    def replay(self, force, completed, screen="weekly", ignored_taps=0):
+        state = {"actions": [], "decisions": [], "screen": screen, "ignored_taps": ignored_taps}
         shared = NS(is_first_run=False, show_support=completed)
         module = load_agent_module("agent/custom/action/missions_logic.py", info_share=shared)
         pipeline = {}
@@ -91,7 +108,7 @@ class WeeklySupportOptionTests(unittest.TestCase):
             (bundle / "pipeline").mkdir()
             (bundle / "pipeline/replay.json").write_text(json.dumps(pipeline), encoding="utf-8")
             resource = Resource()
-            resource.register_custom_recognition("Screen", Screen(completed))
+            resource.register_custom_recognition("Screen", Screen(completed, state))
             resource.register_custom_action("Action", Action(state))
             resource.register_custom_action("MissionLogic", Logic(state, module.MissionLogic()))
             self.assertTrue(resource.post_bundle(bundle).wait().status.succeeded)
@@ -115,6 +132,19 @@ class WeeklySupportOptionTests(unittest.TestCase):
                 watchdog.cancel()
             self.assertFalse(timed_out.is_set(), state)
         return state
+
+    def test_weekly_tab_selected_before_filtering(self):
+        for screen in ("home", "event", "weekly"):
+            with self.subTest(screen=screen):
+                state = self.replay(force=False, completed=False, screen=screen, ignored_taps=1)
+                actions = state["actions"]
+                before_filter = actions[:actions.index("CheckWeeklyMissions.Select")]
+                expected = ["CheckWeeklyMissions.OpenMissionInterface"] if screen == "home" else []
+                if screen != "weekly":
+                    expected += ["CheckWeeklyMissions.SelectWeekly"] * 2
+                self.assertEqual(before_filter, expected)
+                self.assertIn("CheckWeeklyMissions.Select_1", actions)
+                self.assertIn("CheckWeeklyMissions.Record", actions)
 
     def test_force_opens_support_without_running_the_status_decision(self):
         for completed in (False, True):

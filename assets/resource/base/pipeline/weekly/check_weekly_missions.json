@@ -1,7 +1,8 @@
 {
     "CheckWeeklyMissions.Entry": {
         "next": [
-            "CheckWeeklyMissions.Select",
+            "CheckWeeklyMissions.WeeklySelected",
+            "CheckWeeklyMissions.SelectWeekly",
             "CheckWeeklyMissions.OpenMissionInterface"
         ]
     },
@@ -36,6 +37,40 @@
         "on_error": [
             "[JumpBack]Global.Entry"
         ],
+        "next": [
+            "CheckWeeklyMissions.WeeklySelected",
+            "CheckWeeklyMissions.SelectWeekly"
+        ]
+    },
+    "CheckWeeklyMissions.SelectWeekly": {
+        "max_hit": 3,
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [480, 32, 334, 64],
+                "template": "mission_weekly_unselected.png",
+                "method": 10001,
+                "threshold": 0.93
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "CheckWeeklyMissions.WeeklySelected",
+            "CheckWeeklyMissions.SelectWeekly"
+        ]
+    },
+    "CheckWeeklyMissions.WeeklySelected": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [480, 32, 334, 64],
+                "template": "mission_weekly_selected.png",
+                "method": 10001,
+                "threshold": 0.93
+            }
+        },
         "next": [
             "CheckWeeklyMissions.Select"
         ]
