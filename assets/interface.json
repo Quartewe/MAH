@@ -700,6 +700,27 @@
                     }
                 },
                 {
+                    "name": "17章流星碎片本",
+                    "label": "$17_meteor_shards",
+                    "description": "$17_meteor_shards_description",
+                    "pipeline_override": {
+                        "Combat.Entry": {
+                            "next": "Flower.Entry"
+                        },
+                        "Global.AutoCombat.BacktoEntry": {
+                            "next": "Flower.Entry"
+                        },
+                        "Flower.Go1": {
+                            "recognition": {
+                                "param": {
+                                    "expected": ["新宿[区區]", "Shinjuku", "SHINJUKU"]
+                                }
+                            },
+                            "next": "FreeQuest.SelectMeteorShards"
+                        }
+                    }
+                },
+                {
                     "name": "金币n3",
                     "label": "$coin_n3",
                     "description": "$coin_n3_description",

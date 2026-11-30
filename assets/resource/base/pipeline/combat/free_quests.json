@@ -1,0 +1,16 @@
+{
+    "FreeQuest.SelectMeteorShards": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "QuestSelect",
+                "custom_action_param": {
+                    "name": "未[来來]の[対对對]消[滅灭]"
+                }
+            }
+        },
+        "next": [
+            "Global.AutoCombat.Entry"
+        ]
+    }
+}
