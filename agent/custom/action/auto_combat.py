@@ -228,7 +228,7 @@ class AutoCombat(CustomAction):
                     }
                 },
             )
-            back_res = context.run_recognition(
+            result_button = context.run_recognition(
                 "UtilsOCR",
                 current_image,
                 pipeline_override={
@@ -236,7 +236,10 @@ class AutoCombat(CustomAction):
                         "recognition": {
                             "param": {
                                 "roi": [1027,490,221,200],
-                                "expected": ["再突入", "再次挑战", "Play Again", "再次挑戰"],
+                                "expected": [
+                                    "再突入", "再次挑战", "Play Again", "再次挑戰",
+                                    "^继续$", "^繼續$", "^次へ$", "^続ける$", "^Continue$", "^CONTINUE$",
+                                ],
                                 "order_by": "Expected",
                             }
                         }
@@ -244,7 +247,7 @@ class AutoCombat(CustomAction):
                 },
             )
             logger.info(f"_detect_complete: TOUCH SCREEN识别结果: {complete_res.all_results}")
-            logger.info(f"_detect_complete: 返回按钮识别结果: {back_res.all_results}")
+            logger.info(f"_detect_complete: 结算按钮识别结果: {result_button.all_results}")
             if self._check_running(context):
                 return True
 
@@ -265,12 +268,12 @@ class AutoCombat(CustomAction):
                 )
                 self.if_complete = True
                 return True
-            elif back_res.best_result:
-                logger.info(f"检测到返回按钮文本: {back_res.best_result.text}，正在点击继续...")
+            if result_button.best_result:
+                logger.info(f"检测到结算按钮: {result_button.best_result.text}，退出战斗循环")
                 self.if_complete = True
                 return True
-            else:
-                logger.info("_detect_complete: OCR未检测到结果")
+
+            logger.info("_detect_complete: OCR未检测到结果")
             return False
         except Exception as e:
             logger.error(f"_detect_complete 异常: {e}")

@@ -4,6 +4,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import io
 from pathlib import Path
+import re
 from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
@@ -67,6 +68,21 @@ class BattleFailureTests(unittest.TestCase):
         self.ctx = context()
         self.argv = NS(node_name="Global.AutoCombat", custom_action_param="")
         self.ctx.run_recognition.return_value = ocr()
+
+    def test_continue_button_ends_combat_and_leaves_click_to_pipeline(self):
+        def recognize(name, image, pipeline_override):
+            param = pipeline_override[name]["recognition"]["param"]
+            x, y, width, height = param["roi"]
+            if x <= 1095 < x + width and y <= 620 < y + height:
+                if any(re.search(pattern, "继续") for pattern in param["expected"]):
+                    return ocr("继续")
+            return ocr()
+
+        self.ctx.run_recognition.side_effect = recognize
+        self.assertTrue(self.action._detect_complete(self.ctx))
+        self.assertTrue(self.action.if_complete)
+        self.assertFalse(self.action.detect_complete_error)
+        self.ctx.run_action.assert_not_called()
 
     def run_battle(self):
         with patch.object(self.module.time, "sleep"), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
