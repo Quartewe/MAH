@@ -79,6 +79,7 @@ class Recognize(CustomRecognition):
             "Global.AutoCombat.BacktoEntry": "bonus",
             "Global.AutoCombat.Back1": "results",
             "Reward.Click": "home",
+            "Reward.WeeklySelected": "missions",
             "Reward.Get": "missions",
             "Reward.Get1": "reward_dialog",
             "Reward.Back": "missions",

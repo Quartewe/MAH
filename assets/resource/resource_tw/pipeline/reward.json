@@ -1,4 +1,11 @@
 {
+    "Reward.SelectEvent": {
+        "recognition": {
+            "param": {
+                "expected": ["活動"]
+            }
+        }
+    },
     "Reward.Click": {
         "recognition": {
             "param": {

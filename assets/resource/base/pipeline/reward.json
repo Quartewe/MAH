@@ -237,10 +237,82 @@
             ]
         },
         "next": [
-            "Reward.Get"
+            "Reward.EventSelected",
+            "Reward.SelectEvent",
+            "Reward.WeeklySelected"
         ],
         "on_error": [
             "[JumpBack]Global.Entry"
+        ]
+    },
+    "Reward.SelectEvent": {
+        "max_hit": 3,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [480, 35, 320, 60],
+                "expected": ["活动"]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "Reward.EventSelected",
+            "Reward.SelectEvent"
+        ]
+    },
+    "Reward.EventSelected": {
+        "anchor": {
+            "Reward.AfterMissionClaim": "Reward.SelectWeekly"
+        },
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [480, 32, 334, 64],
+                "template": "mission_event_selected.png",
+                "method": 10001,
+                "threshold": 0.93
+            }
+        },
+        "next": [
+            "Reward.Get"
+        ]
+    },
+    "Reward.SelectWeekly": {
+        "max_hit": 3,
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [480, 32, 334, 64],
+                "template": "mission_weekly_unselected.png",
+                "method": 10001,
+                "threshold": 0.93
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "Reward.WeeklySelected",
+            "Reward.SelectWeekly"
+        ]
+    },
+    "Reward.WeeklySelected": {
+        "anchor": {
+            "Reward.AfterMissionClaim": "Reward.Back"
+        },
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [480, 32, 334, 64],
+                "template": "mission_weekly_selected.png",
+                "method": 10001,
+                "threshold": 0.93
+            }
+        },
+        "next": [
+            "Reward.Get"
         ]
     },
     "Reward.Get": {
@@ -273,7 +345,7 @@
         },
         "next": [
             "Reward.Get1",
-            "Reward.Back"
+            "[Anchor]Reward.AfterMissionClaim"
         ]
     },
     "Reward.Get1": {
@@ -301,7 +373,7 @@
         },
         "next": [
             "Reward.Get1",
-            "Reward.Back"
+            "[Anchor]Reward.AfterMissionClaim"
         ]
     }
 }

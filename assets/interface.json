@@ -139,6 +139,7 @@
             "description": "$claim_rewards_description",
             "entry": "Reward.Entry",
             "option": [
+                "claim_event_missions",
                 "check_special_daily"
             ]
         }
@@ -162,6 +163,28 @@
                 },
                 {
                     "name": "No"
+                }
+            ]
+        },
+        "claim_event_missions": {
+            "type": "switch",
+            "label": "$claim_event_missions",
+            "description": "$claim_event_missions_description",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes"
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "Reward.Click": {
+                            "next": [
+                                "Reward.WeeklySelected",
+                                "Reward.SelectWeekly"
+                            ]
+                        }
+                    }
                 }
             ]
         },

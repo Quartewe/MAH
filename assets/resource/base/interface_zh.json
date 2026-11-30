@@ -24,6 +24,8 @@
     "AP_combat": "体力作战",
     "AP_combat_description": "体力作战副本",
     "claim_rewards": "领取奖励",
+    "claim_event_missions": "领取活动任务奖励",
+    "claim_event_missions_description": "开启后先领取活动任务奖励，再领取每周任务奖励和礼物。关闭时只领取每周任务奖励和礼物。",
     "claim_rewards_description": "检查每日特别活动后，领取任务奖励和礼物。特别活动检查可在任务选项中关闭。",
     "check_special_daily": "检查周年特别任务",
     "check_special_daily_description": "10 周年活动期间，领奖前检查黄金洞窟／特别授业，按关卡使用下方配置通关一次（消耗 10 体力）。队伍和作战 JSON 留空时，分别使用当前队伍和游戏 AUTO。体力不足时按用药设置处理。",

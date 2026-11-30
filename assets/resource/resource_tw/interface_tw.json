@@ -24,6 +24,8 @@
     "AP_combat": "體力作戰",
     "AP_combat_description": "體力作戰副本",
     "claim_rewards": "領取獎勵",
+    "claim_event_missions": "領取活動任務獎勵",
+    "claim_event_missions_description": "開啟後先領取活動任務獎勵，再領取每週任務獎勵和禮物。關閉時只領取每週任務獎勵和禮物。",
     "claim_rewards_description": "檢查每日特別活動後，領取任務獎勵和禮物。特別活動檢查可在任務選項中關閉。",
     "check_special_daily": "檢查週年特別任務",
     "check_special_daily_description": "10 週年活動期間，領獎前檢查黃金洞窟／特別課程，依關卡使用下方設定通關一次（消耗 10 體力）。隊伍和作戰 JSON 留空時，分別使用目前隊伍和遊戲 AUTO。體力不足時依用藥設定處理。",

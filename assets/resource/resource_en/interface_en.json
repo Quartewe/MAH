@@ -26,6 +26,8 @@
     "AP_combat": "AP Combat",
     "AP_combat_description": "AP combat stages",
     "claim_rewards": "Claim Rewards",
+    "claim_event_missions": "Claim Event Mission Rewards",
+    "claim_event_missions_description": "When enabled, claim event mission rewards before weekly mission rewards and presents. When disabled, claim only weekly mission rewards and presents.",
     "claim_rewards_description": "Check daily special events, then claim mission rewards and presents. The event check can be disabled in task options.",
     "check_special_daily": "Check Anniversary Special Quests",
     "check_special_daily_description": "During the 10th anniversary, check for Golden Cavern / Special Lesson before claiming rewards and clear the available quest once using its settings below (10 stamina). Leave the team blank to use the current team, and the combat JSON blank to use in-game AUTO. If stamina is insufficient, follow the potion setting.",
