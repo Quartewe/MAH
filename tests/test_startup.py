@@ -90,9 +90,12 @@ class StartupScreen(CustomRecognition):
             if isinstance(templates, str):
                 templates = [templates]
             hit = (("titlelogo.png" in templates and screen == "title")
-                   or ("login.png" in templates and screen == "loading"))
+                   or ("login.png" in templates and screen == "loading")
+                   or ("fight/team_exist.png" in templates and screen == "team-dialog"))
         elif kind == "ColorMatch":
             hit = (screen == "home" and params["lower"] == [[244, 237, 0]])
+        elif kind == "And":
+            hit = screen == "team-dialog"
         elif kind == "OCR":
             texts = {
                 "update": ["OK"],
@@ -124,6 +127,19 @@ class GoBackAction(CustomAction):
         return True
 
 
+class CloseTeamAction(CustomAction):
+    def __init__(self, state):
+        super().__init__()
+        self.state = state
+
+    def run(self, context, argv):
+        self.state["clicks"].append(argv.node_name)
+        if self.state["screen"] != "team-dialog":
+            return False
+        self.state["screen"] = "back"
+        return True
+
+
 class StartupTests(unittest.TestCase):
     def replay(self, screen="title", entry="Startup.Entry", after_title="announcement",
                launch_screen="loading", network_failures=0, announcements=1):
@@ -149,6 +165,7 @@ class StartupTests(unittest.TestCase):
             resource = Resource()
             resource.register_custom_recognition("StartupScreen", StartupScreen(state))
             resource.register_custom_action("GoBack", GoBackAction(state))
+            resource.register_custom_action("CloseTeamSelect", CloseTeamAction(state))
             self.assertTrue(resource.post_bundle(bundle).wait().status.succeeded)
             controller = StartupController(state)
             self.assertTrue(controller.post_connection().wait().status.succeeded)
@@ -195,6 +212,12 @@ class StartupTests(unittest.TestCase):
         state = self.replay(screen="home")
         self.assertEqual(state["starts"], 0)
         self.assertEqual(state["clicks"], [])
+
+    def test_global_recovery_closes_team_dialog_then_returns_home(self):
+        state = self.replay(screen="team-dialog", entry="Global.Entry")
+        self.assertEqual(state["clicks"], ["Global.TeamSelectClose"])
+        self.assertEqual(state["backs"], 1)
+        self.assertEqual(state["starts"], 0)
 
     def test_startup_on_announcement_does_not_launch_app(self):
         state = self.replay(screen="announcement")

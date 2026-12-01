@@ -3,7 +3,7 @@ from .weekly_mission import WeeklyMission
 from .missions_logic import MissionLogic
 from .resource_record import ResourceRecord
 from .select_support import SelectSupport
-from .team_select import TeamSelect
+from .team_select import TeamSelect, CloseTeamSelect
 from .formation import Formation
 from .auto_combat import AutoCombat
 from .combat_drink import CombatDrink
@@ -19,6 +19,7 @@ __all__ = [
     "ResourceRecord",
     "SelectSupport",
     "TeamSelect",
+    "CloseTeamSelect",
     "Formation",
     "AutoCombat",
     "CombatDrink",

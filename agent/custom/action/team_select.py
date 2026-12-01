@@ -7,6 +7,46 @@ import json
 from utils import logger, timeout_mgr
 
 
+@AgentServer.custom_action("CloseTeamSelect")
+class CloseTeamSelect(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        try:
+            clicks = 0
+            for _ in range(20):
+                if context.tasker.stopping or timeout_mgr.check_timeout(argv.node_name):
+                    return False
+                capture = context.tasker.controller.post_screencap().wait()
+                if not capture.status.succeeded:
+                    return False
+                image = context.tasker.controller.cached_image
+                close = context.run_recognition("Global.TeamSelectClose", image)
+                if close is None:
+                    return False
+                if close.hit:
+                    if clicks >= 3:
+                        break
+                    box = list(close.box)
+                    result = context.run_action(
+                        "UtilsClick", box,
+                        pipeline_override={"UtilsClick": {
+                            "action": {"param": {"target": box}}
+                        }},
+                    )
+                    if result is None or not result.success:
+                        return False
+                    clicks += 1
+                else:
+                    # 关闭动画期间也可能暂时看不到叉号，等底层返回按钮出现。
+                    back = context.run_recognition("Global.GoBackToHomePage", image)
+                    if back is not None and back.best_result:
+                        return True
+                time.sleep(0.5)
+            logger.warning("选队弹窗未关闭，停止当前流程")
+            return False
+        finally:
+            timeout_mgr.stop_monitoring(argv.node_name)
+
+
 @AgentServer.custom_action("TeamSelect")
 class TeamSelect(CustomAction):
     def __init__(self):
@@ -31,7 +71,7 @@ class TeamSelect(CustomAction):
         max_attempts = 10  # 最多尝试 10 次，防止死循环
         attempt = 0
         
-        context.run_task(
+        opened = context.run_task(
             "UtilsOCR",
             pipeline_override={
                 "UtilsOCR": {
@@ -57,6 +97,9 @@ class TeamSelect(CustomAction):
                 }
             }
         )
+        if opened is None or not opened.status.succeeded:
+            timeout_mgr.stop_monitoring(argv.node_name)
+            return False
 
         while attempt < max_attempts:
             attempt += 1
@@ -92,7 +135,7 @@ class TeamSelect(CustomAction):
 
             if found and click_box[0] != 0 and click_box[1] != 0:
                 logger.info(f"找到目标团队！点击位置: {click_box}")
-                context.run_action(
+                selected = context.run_action(
                     "UtilsClick",
                     click_box,
                     pipeline_override={
@@ -105,38 +148,11 @@ class TeamSelect(CustomAction):
                         }
                     }
                 )
+                if selected is None or not selected.success:
+                    timeout_mgr.stop_monitoring(argv.node_name)
+                    return False
                 logger.info(f"已点击目标团队，正在关闭")
-                back = context.run_recognition(
-                    "UtilsTemplateMatch",
-                    current_image,
-                    pipeline_override={
-                        "UtilsTemplateMatch": {
-                            "recognition": {
-                                "param": {
-                                    "template": "fight/team_exist.png",
-                                    "threshold": 0.8,
-                                    "roi": [998,4,277,196]
-                                }
-                            }
-                        }
-                    }
-                )
-                if back.best_result:
-                    context.run_action(
-                        "UtilsClick",
-                        back.best_result.box,
-                        pipeline_override={
-                            "UtilsClick": {
-                                "action": {             
-                                    "param": {
-                                        "target": back.best_result.box
-                                    }
-                                }
-                            }
-                        }
-                    )
-                timeout_mgr.stop_monitoring(argv.node_name)
-                return True
+                return CloseTeamSelect().run(context, argv)
             
             logger.info(f"第 {attempt} 次滑动寻找下一支队伍...")
             context.run_action(
