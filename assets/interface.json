@@ -199,7 +199,11 @@
                     "option": [
                         "special_daily_use_AP_potion",
                         "special_daily_experience_config",
-                        "special_daily_coin_config"
+                        "special_daily_experience_select_support_fast",
+                        "special_daily_experience_select_support",
+                        "special_daily_coin_config",
+                        "special_daily_coin_select_support_fast",
+                        "special_daily_coin_select_support"
                     ]
                 },
                 {
@@ -268,6 +272,256 @@
                 }
             }
         },
+        "special_daily_experience_select_support_fast": {
+            "type": "switch",
+            "label": "$special_daily_experience_select_support_fast",
+            "description": "$select_support_fast_description",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "Reward.SpecialDaily.Entry": {
+                            "attach": {
+                                "experience_support_fast": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "Reward.SpecialDaily.Entry": {
+                            "attach": {
+                                "experience_support_fast": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "special_daily_experience_select_support": {
+            "type": "select",
+            "label": "$special_daily_experience_select_support",
+            "description": "$select_support_description",
+            "cases": [
+                {
+                    "name": "从选择的json文件中自动获取",
+                    "label": "$select_from_list",
+                    "description": "$select_from_list_description",
+                    "option": [
+                        "special_daily_experience_select_json_support"
+                    ]
+                },
+                {
+                    "name": "自定义选择组合",
+                    "label": "$custom_select",
+                    "description": "$custom_select_description",
+                    "option": [
+                        "special_daily_experience_select_support_notlist_basic_info",
+                        "special_daily_experience_select_support_notlist"
+                    ]
+                }
+            ]
+        },
+        "special_daily_experience_select_json_support": {
+            "type": "input",
+            "label": "$select_json",
+            "description": "$select_json_description",
+            "inputs": [
+                {
+                    "name": "助战文件名",
+                    "label": "$json_path",
+                    "description": "$json_path_description",
+                    "default": "default.json",
+                    "pipeline_type": "string",
+                    "verify": ".+\\.json$"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "experience_support": "{助战文件名}"
+                    }
+                }
+            }
+        },
+        "special_daily_experience_select_support_notlist_basic_info": {
+            "type": "input",
+            "label": "$basic_info",
+            "description": "$basic_info_description",
+            "inputs": [
+                {
+                    "name": "name",
+                    "label": "$name",
+                    "description": "$name_description",
+                    "default": "",
+                    "pipeline_type": "string",
+                    "verify": ".+"
+                },
+                {
+                    "name": "id",
+                    "label": "$id",
+                    "description": "$id_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "S.A.Lv",
+                    "label": "$S.A.Lv",
+                    "description": "$S.A.Lv_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "AR",
+                    "label": "$AR",
+                    "description": "$AR_description",
+                    "default": "",
+                    "pipeline_type": "string",
+                    "verify": ".+"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "experience_support": {
+                            "name": "{name}",
+                            "id": "{id}",
+                            "S.A.Lv": "{S.A.Lv}",
+                            "AR": "{AR}"
+                        }
+                    }
+                }
+            }
+        },
+        "special_daily_experience_select_support_notlist": {
+            "type": "select",
+            "label": "$select_support_distinct",
+            "description": "$select_support_distinct_description",
+            "cases": [
+                {
+                    "name": "数值筛选",
+                    "label": "$template_A",
+                    "description": "$template_A_description",
+                    "option": [
+                        "special_daily_experience_A"
+                    ]
+                },
+                {
+                    "name": "种子筛选",
+                    "label": "$template_B",
+                    "description": "$template_B_description",
+                    "option": [
+                        "special_daily_experience_B"
+                    ]
+                }
+            ]
+        },
+        "special_daily_experience_A": {
+            "type": "input",
+            "label": "$template_A",
+            "description": "$template_A_description",
+            "inputs": [
+                {
+                    "name": "Level",
+                    "label": "$level",
+                    "description": "$level_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "Skill",
+                    "label": "$Skill",
+                    "description": "$Skill_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "ATK",
+                    "label": "$atk",
+                    "description": "$atk_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "HP",
+                    "label": "$hp",
+                    "description": "$hp_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "experience_support_filter": {
+                            "Level": "{Level}",
+                            "Skill": "{Skill}",
+                            "ATK": "{ATK}",
+                            "HP": "{HP}"
+                        }
+                    }
+                }
+            }
+        },
+        "special_daily_experience_B": {
+            "type": "input",
+            "label": "$template_B",
+            "description": "$template_B_description",
+            "inputs": [
+                {
+                    "name": "SLevel",
+                    "label": "$SLevel",
+                    "description": "$SLevel_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "SSkill",
+                    "label": "$SSkill",
+                    "description": "$SSkill_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "SATK",
+                    "label": "$SATK",
+                    "description": "$SATK_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "SHP",
+                    "label": "$SHP",
+                    "description": "$SHP_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "experience_support_filter": {
+                            "SLevel": "{SLevel}",
+                            "SSkill": "{SSkill}",
+                            "SATK": "{SATK}",
+                            "SHP": "{SHP}"
+                        }
+                    }
+                }
+            }
+        },
         "special_daily_coin_config": {
             "type": "input",
             "label": "$special_daily_coin_config",
@@ -296,6 +550,256 @@
                         "coin": {
                             "team": "{team}",
                             "combat": "{combat}"
+                        }
+                    }
+                }
+            }
+        },
+        "special_daily_coin_select_support_fast": {
+            "type": "switch",
+            "label": "$special_daily_coin_select_support_fast",
+            "description": "$select_support_fast_description",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "Reward.SpecialDaily.Entry": {
+                            "attach": {
+                                "coin_support_fast": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "Reward.SpecialDaily.Entry": {
+                            "attach": {
+                                "coin_support_fast": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "special_daily_coin_select_support": {
+            "type": "select",
+            "label": "$special_daily_coin_select_support",
+            "description": "$select_support_description",
+            "cases": [
+                {
+                    "name": "从选择的json文件中自动获取",
+                    "label": "$select_from_list",
+                    "description": "$select_from_list_description",
+                    "option": [
+                        "special_daily_coin_select_json_support"
+                    ]
+                },
+                {
+                    "name": "自定义选择组合",
+                    "label": "$custom_select",
+                    "description": "$custom_select_description",
+                    "option": [
+                        "special_daily_coin_select_support_notlist_basic_info",
+                        "special_daily_coin_select_support_notlist"
+                    ]
+                }
+            ]
+        },
+        "special_daily_coin_select_json_support": {
+            "type": "input",
+            "label": "$select_json",
+            "description": "$select_json_description",
+            "inputs": [
+                {
+                    "name": "助战文件名",
+                    "label": "$json_path",
+                    "description": "$json_path_description",
+                    "default": "default.json",
+                    "pipeline_type": "string",
+                    "verify": ".+\\.json$"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "coin_support": "{助战文件名}"
+                    }
+                }
+            }
+        },
+        "special_daily_coin_select_support_notlist_basic_info": {
+            "type": "input",
+            "label": "$basic_info",
+            "description": "$basic_info_description",
+            "inputs": [
+                {
+                    "name": "name",
+                    "label": "$name",
+                    "description": "$name_description",
+                    "default": "",
+                    "pipeline_type": "string",
+                    "verify": ".+"
+                },
+                {
+                    "name": "id",
+                    "label": "$id",
+                    "description": "$id_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "S.A.Lv",
+                    "label": "$S.A.Lv",
+                    "description": "$S.A.Lv_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "AR",
+                    "label": "$AR",
+                    "description": "$AR_description",
+                    "default": "",
+                    "pipeline_type": "string",
+                    "verify": ".+"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "coin_support": {
+                            "name": "{name}",
+                            "id": "{id}",
+                            "S.A.Lv": "{S.A.Lv}",
+                            "AR": "{AR}"
+                        }
+                    }
+                }
+            }
+        },
+        "special_daily_coin_select_support_notlist": {
+            "type": "select",
+            "label": "$select_support_distinct",
+            "description": "$select_support_distinct_description",
+            "cases": [
+                {
+                    "name": "数值筛选",
+                    "label": "$template_A",
+                    "description": "$template_A_description",
+                    "option": [
+                        "special_daily_coin_A"
+                    ]
+                },
+                {
+                    "name": "种子筛选",
+                    "label": "$template_B",
+                    "description": "$template_B_description",
+                    "option": [
+                        "special_daily_coin_B"
+                    ]
+                }
+            ]
+        },
+        "special_daily_coin_A": {
+            "type": "input",
+            "label": "$template_A",
+            "description": "$template_A_description",
+            "inputs": [
+                {
+                    "name": "Level",
+                    "label": "$level",
+                    "description": "$level_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "Skill",
+                    "label": "$Skill",
+                    "description": "$Skill_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "ATK",
+                    "label": "$atk",
+                    "description": "$atk_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "HP",
+                    "label": "$hp",
+                    "description": "$hp_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "coin_support_filter": {
+                            "Level": "{Level}",
+                            "Skill": "{Skill}",
+                            "ATK": "{ATK}",
+                            "HP": "{HP}"
+                        }
+                    }
+                }
+            }
+        },
+        "special_daily_coin_B": {
+            "type": "input",
+            "label": "$template_B",
+            "description": "$template_B_description",
+            "inputs": [
+                {
+                    "name": "SLevel",
+                    "label": "$SLevel",
+                    "description": "$SLevel_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "SSkill",
+                    "label": "$SSkill",
+                    "description": "$SSkill_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "SATK",
+                    "label": "$SATK",
+                    "description": "$SATK_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                },
+                {
+                    "name": "SHP",
+                    "label": "$SHP",
+                    "description": "$SHP_description",
+                    "default": "",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9]\\d*)$"
+                }
+            ],
+            "pipeline_override": {
+                "Reward.SpecialDaily.Entry": {
+                    "attach": {
+                        "coin_support_filter": {
+                            "SLevel": "{SLevel}",
+                            "SSkill": "{SSkill}",
+                            "SATK": "{SATK}",
+                            "SHP": "{SHP}"
                         }
                     }
                 }

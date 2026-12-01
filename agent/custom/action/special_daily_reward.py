@@ -69,12 +69,21 @@ class SpecialDailyReward(CustomAction):
         return None
 
     @staticmethod
-    def _combat_overrides(team=0, combat=""):
+    def _combat_overrides(team=0, combat="", support=None):
         # These changes live only in a cloned context. Bypass the farming
         # counter, formation scripts and re-entry routes for this one battle.
         return {
+            PREFIX + ".SupportTab": {
+                "next": ["Global.AutoCombat.SelectSupport" if support is not None
+                         else PREFIX + ".SupportSelect"],
+            },
             PREFIX + ".SupportSelect": {
                 "next": ["Global.AutoCombat.TeamSelect" if team else "Global.AutoCombat.Start"],
+            },
+            "Global.AutoCombat.SelectSupport": {
+                "action": {"param": {"custom_action_param": support if support is not None else ""}},
+                "next": ["Global.AutoCombat.TeamSelect" if team else "Global.AutoCombat.Start"],
+                "on_error": [],
             },
             "Global.AutoCombat.TeamSelect": {
                 "action": {"param": {"custom_action_param": team}},
@@ -129,7 +138,12 @@ class SpecialDailyReward(CustomAction):
             profile = profiles.get(kind, {})
             team = int(profile.get("team") or 0)
             combat = profile.get("combat", "").strip()
-            if not scoped.override_pipeline(self._combat_overrides(team, combat)):
+            # Attach merges at its top level. Keep independently configured
+            # support fields separate, then combine the custom filters here.
+            support = profiles.get(f"{kind}_support")
+            if isinstance(support, dict):
+                support = {**support, **profiles.get(f"{kind}_support_filter", {})}
+            if not scoped.override_pipeline(self._combat_overrides(team, combat, support)):
                 return False
 
             clicked = scoped.run_action(
@@ -145,12 +159,15 @@ class SpecialDailyReward(CustomAction):
             # task used a different combat script.
             info_share.combat_set = False
             info_share.auto_combat_mode = False
+            previous_support_fast = info_share.select_support_fast
+            info_share.select_support_fast = profiles.get(f"{kind}_support_fast", False)
             try:
                 battle = scoped.run_task(PREFIX + ".BattleEntry")
             finally:
                 info_share.combat_set = False
                 info_share.auto_combat_mode = False
                 info_share.leader_pos = []
+                info_share.select_support_fast = previous_support_fast
             if scoped.tasker.stopping:
                 return False
             nodes = battle.nodes if battle is not None else []
