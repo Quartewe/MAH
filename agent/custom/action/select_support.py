@@ -79,7 +79,7 @@ class SelectSupport(CustomAction):
 
         if support_data and not default_mode:    
             keywords = list(support_data.keys())
-            for key_to_remove in ["name", "id", "AR", "label"]:
+            for key_to_remove in ["name", "id", "AR", "label", "select_mode"]:
                 if key_to_remove in keywords:
                     keywords.remove(key_to_remove)
         select_mode = support_data.get("select_mode", "best")
@@ -213,6 +213,7 @@ class SelectSupport(CustomAction):
         成功时设置：self.raw_box, self.swipe_time, self.page
         """
         current_fingerprint = [0]
+        required_ar = (support_data or {}).get("AR")
         self.raw_box = None
         self.swipe_time = 0
         self.page = 0
@@ -273,11 +274,18 @@ class SelectSupport(CustomAction):
                     for char_id, res_dict in id_dict.items():
                         if not isinstance(res_dict, dict):
                             continue
-                        for res_key, res_data in res_dict.items():
+                        for res_key, res_data in list(res_dict.items()):
                             if not res_key.startswith("res_"):
                                 continue
+                            if required_ar:
+                                ar = res_data.get("AR")
+                                if not (isinstance(ar, dict) and ar.get("name") == required_ar
+                                        and ar.get("matched") is True):
+                                    del res_dict[res_key]
+                                    continue
                             # 根据 fpbox 确定该角色在当前页的位置
                             res_box = res_data.get("box", [0, 0, 1, 1])
+                            res_data["pos"] = page
                             logger.info(f"正在处理结果 {res_key}，box={res_box}")
                             for i, fp in enumerate(fpbox):
                                 logger.info(f"检查指纹框 {fp} 与结果框 {res_box} 的关系")

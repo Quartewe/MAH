@@ -28,6 +28,7 @@ def load_agent_module(relative_path, **dependencies):
     agent_server = ModuleType("maa.agent.agent_server")
     agent_server.AgentServer = SimpleNamespace(
         custom_action=lambda name: lambda action: action,
+        custom_recognition=lambda name: lambda recognition: recognition,
     )
     overrides = {"utils": utils, "maa.agent.agent_server": agent_server}
     previous_modules = {name: sys.modules.get(name) for name in overrides}

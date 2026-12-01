@@ -16,7 +16,7 @@ class TraverseMatch(CustomRecognition):
         pipeline输入参数要求:
         {
             对角色识别:至少包含"name":str "id":int 键
-            对AR识别:至少包含"AR":{"name":str} 键
+            对AR识别: "AR" 为索引名称，可传入 roi 限定卡面区域
         }
     Returns:
     若为单对象则box返回为对应的位置，detail返回为该对象最可能的模板路径
@@ -182,8 +182,10 @@ class TraverseMatch(CustomRecognition):
             # 回退到 AR 模式：仅当无法走角色识别时尝试
             ar_mode = True
             ar_name = param.get("AR", None)
+            if isinstance(ar_name, dict):
+                ar_name = ar_name.get("name")
             if ar_name:
-                if ar_name in self.AR_DATA:
+                if isinstance(ar_name, str) and ar_name in self.AR_DATA:
                     ar_data = self.AR_DATA.get(ar_name, {})
                     ar_raw_path = ar_data.get("path") or param.get("path")
                     template_path = self._resolve_image_path(ar_raw_path)
@@ -312,14 +314,17 @@ class TraverseMatch(CustomRecognition):
             except ValueError:
                 template = Path(str(template_path).replace("\\", "/"))
             logger.info(f"正在查找 AR: {template}")
-            match_detail = context.run_recognition_direct(
-                "FeatureMatch",
-                {"template": str(template)},
-                argv.image
-                )
-  
-            if match_detail.box:
+            match_param = {"template": str(template)}
+            if "roi" in param:
+                match_param["roi"] = param["roi"]
+            match_detail = context.run_recognition(
+                "UtilsFeatureMatch", argv.image,
+                pipeline_override={"UtilsFeatureMatch": {"recognition": {"param": match_param}}},
+            )
+            if match_detail and match_detail.hit:
                 logger.info(f"找到 AR: {template}，位置: {match_detail.box}")
+            else:
+                return CustomRecognition.AnalyzeResult(box=None, detail=None)
         
         else:
             logger.info(f"模板路径不存在: {template_path}")
@@ -351,9 +356,7 @@ class GroupAvatarInfo(CustomRecognition):
             "SATK": int, #种子攻击力（可选，默认为0，表示不识别种子）
             "HP": int, #生命值（可选，默认为0，表示不识别）
             "SHP": int, #种子生命值（可选，默认为0，表示不识别种子）
-            "AR": {       #如果要求对应ar识别则输入AR字段
-                "name": str
-            }
+            "AR": str     # 可选，助战装备的 AR 索引名称
         }
         
     Returns:
@@ -570,9 +573,12 @@ class GroupAvatarInfo(CustomRecognition):
                 entry["SATK"] = int(texts[3].text)
                 logger.info(f"识别到种子 ATK: {texts[3].text}，角色 {param['name']} {param['id']}")
 
-        def _fill_ar(entry):
+        def _fill_ar(entry, character_box):
             if param.get("AR"):
                 ar_name = param.get("AR")
+                # In the 1280px support list, the AR portrait is immediately
+                # right of the character. Allow a few pixels for match offsets.
+                roi = [character_box[0] + 116, character_box[1] - 6, 128, 124]
                 ar_result = context.run_recognition(
                     "TraverseMatch",
                     argv.image,
@@ -583,9 +589,8 @@ class GroupAvatarInfo(CustomRecognition):
                                 "param": {
                                     "custom_recognition": "TraverseMatch",
                                     "custom_recognition_param": {
-                                        "AR": {
-                                            "name": ar_name
-                                        }
+                                        "AR": ar_name,
+                                        "roi": roi,
                                     }
                                 }
                             }
@@ -594,9 +599,9 @@ class GroupAvatarInfo(CustomRecognition):
                 )
                 entry["AR"] = {
                     "name": ar_name,
-                    "matched": bool(ar_result and ar_result.box)
+                    "matched": bool(ar_result and ar_result.hit and ar_result.box)
                 }
-                logger.info(f"AR 识别结果 {ar_name}: {'匹配' if ar_result and ar_result.box else '未匹配'}")
+                logger.info(f"AR 识别结果 {ar_name}: {entry['AR']['matched']}")
             else:
                 logger.info("未指定 AR，跳过 AR 识别")
 
@@ -630,7 +635,7 @@ class GroupAvatarInfo(CustomRecognition):
                 }
 
                 _fill_ocr(entry, ROI)
-                _fill_ar(entry)
+                _fill_ar(entry, res_box)
                 multi_output[res_key] = entry
 
             return CustomRecognition.AnalyzeResult(
@@ -663,7 +668,7 @@ class GroupAvatarInfo(CustomRecognition):
         logger.info(f"角色 {param['name']} {param['id']} 的 ROI: {ROI}")
         
         _fill_ocr(single_entry, ROI)
-        _fill_ar(single_entry)
+        _fill_ar(single_entry, avatar_box)
         
         output[param["name"]][param["id"]] = {"res_0": single_entry}
 
