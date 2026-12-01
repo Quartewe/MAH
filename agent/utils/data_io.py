@@ -1,3 +1,4 @@
+from glob import escape
 from pathlib import Path
 import json
 import time
@@ -124,13 +125,8 @@ class IOUtils:
         return True
     
     @staticmethod
-    def find_target_files(root_path: Path, target_file: str) -> dict:
-        """
-        查找目标文件。支持相对路径和绝对路径。
-        相对路径相对于项目根目录（data_io.py 所在目录的父目录的父目录）
-        """
-        output = {}
-
+    def find_target_files(root_path: Path, target_file: str) -> dict | None:
+        """在根目录下递归按字面文件名读取唯一的 JSON 配置。"""
         if not target_file:
             logger.info(f"未指定要搜索的目标文件")
             return None
@@ -142,23 +138,21 @@ class IOUtils:
             logger.info(f"搜索路径不存在: {root_path}")
             return None
             
-        files = list(root_path.rglob(target_file))
+        files = [path for path in root_path.rglob(escape(target_file)) if path.is_file()]
         logger.info(f"搜索结果列表: {files}")
         if len(files) != 1:
             logger.info(f"期望找到 1 个文件，实际找到 {len(files)} 个")
             return None
-        for file in files:
-            # 检查文件是否为空
-            if file.stat().st_size == 0:
-                logger.info(f"找到的文件为空: {file}")
-                return None
-            try:
-                with open(file, "r", encoding="utf-8") as f:
-                    output = json.load(f)
-            except json.JSONDecodeError as e:
-                logger.info(f"JSON解析失败 {file}: {e}")
-                return None
-        return output
+        file = files[0]
+        if file.stat().st_size == 0:
+            logger.info(f"找到的文件为空: {file}")
+            return None
+        try:
+            with file.open(encoding="utf-8") as f:
+                return json.load(f)
+        except json.JSONDecodeError as e:
+            logger.info(f"JSON解析失败 {file}: {e}")
+            return None
 
     # 格式化OCR内容并输出到文件
     @staticmethod
