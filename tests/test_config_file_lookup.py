@@ -54,9 +54,11 @@ class ConfigFileLookupTests(unittest.TestCase):
                 self.write_config("nested/" + name, name)
                 self.assertEqual(self.find(self.root, name), {"team": name})
 
-    def test_case_follows_the_platform_path_rules(self):
+    def test_case_follows_the_filesystem_rules(self):
         self.write_config("nested/Team.json", "mixed case")
-        expected = {"team": "mixed case"} if os.name == "nt" else None
+        # POSIX volumes can also be case-insensitive, including the macOS CI runner.
+        case_insensitive = (self.root / "nested/team.json").is_file()
+        expected = {"team": "mixed case"} if case_insensitive else None
         self.assertEqual(self.find(self.root, "team.json"), expected)
 
     def test_directory_with_same_name_is_not_a_second_config(self):
