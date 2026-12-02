@@ -63,10 +63,18 @@ jobs:
           echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
           echo "is_release=$is_release" | tee -a "$GITHUB_OUTPUT"
           echo "is_prerelease=$is_prerelease" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Resolve desktop UI plugin revision
+        id: ui_plugins
+        shell: bash
+        run: |
+          commit=$(git ls-remote --exit-code https://github.com/Quartewe/MAH-UI.git refs/heads/main | cut -f1)
+          echo "commit=$commit" | tee -a "$GITHUB_OUTPUT"
     outputs:
       tag: ${{ steps.set_tag.outputs.tag }}
       is_release: ${{ steps.set_tag.outputs.is_release }}
       is_prerelease: ${{ steps.set_tag.outputs.is_prerelease }}
+      ui_plugins_commit: ${{ steps.ui_plugins.outputs.commit }}
 
   android:
     needs: meta
@@ -307,6 +315,17 @@ jobs:
         shell: bash
         run: |
           rm -rf MFA/runtimes
+
+      - name: Check out desktop UI plugins
+        uses: actions/checkout@v4
+        with:
+          repository: Quartewe/MAH-UI
+          ref: ${{ needs.meta.outputs.ui_plugins_commit }}
+          path: ui-plugin-source
+          sparse-checkout: |
+            plugins
+            app/plugins
+          persist-credentials: false
       
       - name: Install
         shell: bash
@@ -315,7 +334,8 @@ jobs:
             if [ -d "MFA" ]; then
               echo "Copying MFA files to install directory..."
               mkdir -p install
-              rsync -av --ignore-existing MFA/ install/
+              rsync -av --ignore-existing --exclude='/app/plugins/' MFA/ install/
+              python3 tools/install_ui_plugins.py ui-plugin-source install
               echo "MFA files copied successfully."
             else
               echo "MFA directory not found, skipping copy."
@@ -1436,6 +1456,7 @@ jobs:
               # 每个增量包都按原路径收录两个插件目录，旧安装也能补齐缺失文件。
               copy_dir_contents "$f/app/plugins" "$inc_dir/app/plugins"
               copy_dir_contents "$f/plugins" "$inc_dir/plugins"
+              copy_file_if_exists "$f/file_list.txt" "$inc_dir/file_list.txt"
 
               if [[ "$ui_changed" == "true" ]]; then
                 # UI变更：仅打包UI构建产物，排除_internal与MAH目录
