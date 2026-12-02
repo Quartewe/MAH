@@ -1280,7 +1280,6 @@ jobs:
             local inc_dir="$2"
             shopt -s nullglob
             copy_dir_contents "$package_root/libs" "$inc_dir/libs"
-            copy_dir_contents "$package_root/plugins" "$inc_dir/plugins"
             for root_file in \
               "$package_root"/Maa*.dll \
               "$package_root"/fastdeploy*.dll \
@@ -1434,6 +1433,10 @@ jobs:
               rm -rf "$inc_dir/resource/base/image/ar"
               rm -rf "$inc_dir/resource/base/image/character"
             else
+              # 每个增量包都按原路径收录两个插件目录，旧安装也能补齐缺失文件。
+              copy_dir_contents "$f/app/plugins" "$inc_dir/app/plugins"
+              copy_dir_contents "$f/plugins" "$inc_dir/plugins"
+
               if [[ "$ui_changed" == "true" ]]; then
                 # UI变更：仅打包UI构建产物，排除_internal与MAH目录
                 rsync -a \
